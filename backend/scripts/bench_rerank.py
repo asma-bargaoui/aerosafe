@@ -7,6 +7,7 @@ import asyncio
 import statistics
 import time
 
+from backend.app.services.abbreviations import expand_query
 from backend.app.services.bm25 import BM25Index
 from backend.app.services.dense import DenseSearch
 from backend.app.services.reranker import DEFAULT_MODEL, Reranker, fastembed_scorer
@@ -23,7 +24,7 @@ QUESTIONS = [
      {"1780553"}),
 ]
 # (nombre de candidats, max_chars)
-CONFIGS = [(20, None), (20, 800), (20, 400), (10, None), (10, 800), (10, 400)]
+CONFIGS = [(20, None), (20, 800), (10, None), (10, 800)]
 RUNS = 3
 
 
@@ -76,11 +77,15 @@ def main() -> None:
 
     print(f"\nModele : {DEFAULT_MODEL}")
     print("Rang dans le top 5 apres reranking")
-    print(f"{'candidats':>9} {'max_chars':>9} {'temps ms':>9} {'Q1':>7} {'Q2':>7} {'Q3':>7}")
+    print(f"{'candidats':>9} {'max_chars':>9} {'question':>9} {'temps ms':>9} "
+          f"{'Q1':>7} {'Q2':>7} {'Q3':>7}")
+    # Memes candidats, seule la question lue par le reranker change
+    expanded = [(expand_query(q), expected, found) for q, expected, found in cases]
     for size, max_chars in CONFIGS:
-        duration, ranks = run_config(Reranker(scorer, max_chars), cases, size)
-        columns = " ".join(f"{rank:>7}" for rank in ranks)
-        print(f"{size:>9} {str(max_chars):>9} {duration:>9.0f} {columns}")
+        for label, variant in [("origine", cases), ("enrichie", expanded)]:
+            duration, ranks = run_config(Reranker(scorer, max_chars), variant, size)
+            columns = " ".join(f"{rank:>7}" for rank in ranks)
+            print(f"{size:>9} {str(max_chars):>9} {label:>9} {duration:>9.0f} {columns}")
 
 
 if __name__ == "__main__":

@@ -47,6 +47,15 @@ def test_candidates_is_passed_to_both_searches():
     assert bm25.calls == [("tcas", 7)]
 
 
+def test_only_bm25_receives_the_expanded_query():
+    dense, bm25 = FakeSearch(["a"]), FakeSearch(["b"])
+
+    run(HybridSearch(dense, bm25), "resolution advisory")
+
+    assert dense.calls == [("resolution advisory", 20)]
+    assert bm25.calls == [("resolution advisory RA", 20)]
+
+
 @pytest.mark.parametrize("query", ["", "   "])
 def test_empty_query_gives_nothing(query):
     dense, bm25 = FakeSearch(["a"]), FakeSearch(["b"])
