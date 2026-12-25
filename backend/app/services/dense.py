@@ -10,6 +10,19 @@ Embedder = Callable[[list[str]], list[list[float]]]
 # importer ingestion. Si la valeur change la-bas, il faut la changer ici aussi.
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
+# Meme modele que l'indexation (ingestion/chunk.py) : sinon les vecteurs
+# des questions et des chunks ne seraient pas comparables
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+
+
+def fastembed_embedder(model_name: str = EMBEDDING_MODEL) -> Embedder:
+    """Embedder base sur FastEmbed."""
+    # Import ici : les tests n'ont pas besoin de charger FastEmbed
+    from fastembed import TextEmbedding
+
+    model = TextEmbedding(model_name=model_name)
+    return lambda texts: [v.tolist() for v in model.embed(texts, batch_size=64)]
+
 
 class DenseSearch:
     """Cherche les chunks dont le vecteur est le plus proche de la question."""

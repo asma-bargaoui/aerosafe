@@ -8,15 +8,8 @@ import asyncio
 
 from dotenv import load_dotenv
 
-from backend.app.services.bm25 import BM25Index
-from backend.app.services.dense import DenseSearch
-from backend.app.services.llm import build_llm
-from backend.app.services.rag_engine import RagEngine
-from backend.app.services.reranker import Reranker, fastembed_scorer
-from backend.app.services.retrieval import HybridSearch
-from backend.scripts.compare_search import CHUNKS_PATH, COLLECTION, open_index
-from ingestion.chunk import read_jsonl
-from ingestion.index_qdrant import fastembed_embedder
+from backend.app.services.factory import build_engine
+from backend.scripts.compare_search import CHUNKS_PATH, open_index
 
 
 def show_sources(citations: list[dict]) -> None:
@@ -41,18 +34,9 @@ def show_summary(done: dict) -> None:
 
 
 async def ask(question: str) -> None:
-    llm = build_llm()  # en premier : echoue vite si une variable manque
-
     client = open_index()
     try:
-        chunks = list(read_jsonl(CHUNKS_PATH))
-        dense = DenseSearch(client, fastembed_embedder(), COLLECTION)
-        engine = RagEngine(
-            hybrid=HybridSearch(dense, BM25Index(chunks)),
-            reranker=Reranker(fastembed_scorer(), max_chars=800),
-            chunks_by_id={chunk["chunk_id"]: chunk for chunk in chunks},
-            llm=llm,
-        )
+        engine = build_engine(client, CHUNKS_PATH)
 
         await engine.warm_up()  # pour ne pas compter le premier calcul dans les temps
 
