@@ -62,3 +62,18 @@ def test_original_chunks_are_not_modified():
     Reranker(fake_scorer).rerank("tcas", CHUNKS)
 
     assert CHUNKS == before
+
+
+@pytest.mark.parametrize("max_chars, expected", [(None, "abcdefgh"), (3, "abc"), (100, "abcdefgh")])
+def test_max_chars_limits_only_what_the_scorer_reads(max_chars, expected):
+    received = []
+
+    def spy_scorer(query, texts):
+        received.extend(texts)
+        return [0.0 for _ in texts]
+
+    chunks = [{"chunk_id": "a", "text": "abcdefgh"}]
+    result = Reranker(spy_scorer, max_chars=max_chars).rerank("tcas", chunks)
+
+    assert received == [expected]
+    assert result[0]["text"] == "abcdefgh"

@@ -20,15 +20,18 @@ def sigmoid(x: float) -> float:
 class Reranker:
     """Reclasse des chunks avec une fonction de score."""
 
-    def __init__(self, scorer: Scorer):
+    def __init__(self, scorer: Scorer, max_chars: int | None = None):
         self.scorer = scorer
+        self.max_chars = max_chars
 
     def rerank(self, query: str, chunks: list[dict], top_k: int = 5) -> list[dict]:
         """Retourne des copies des top_k meilleurs chunks, avec 'score' (0 a 1)."""
         if not query.strip() or not chunks:
             return []
 
-        raw_scores = self.scorer(query, [chunk["text"] for chunk in chunks])
+        # Seul le scorer voit le texte coupe ; [:None] garde tout le texte
+        texts = [chunk["text"][:self.max_chars] for chunk in chunks]
+        raw_scores = self.scorer(query, texts)
         scored = [
             {**chunk, "score": sigmoid(raw)}
             for chunk, raw in zip(chunks, raw_scores, strict=True)
