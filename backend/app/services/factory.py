@@ -16,6 +16,8 @@ CANDIDATES = 20
 RERANK_MAX_CHARS = 800
 REFUSAL_THRESHOLD = 0.30
 COLLECTION = "aerosafe_chunks"
+MIN_SOURCE_SCORE = 0.05
+MAX_CHUNKS_PER_REPORT = 2
 
 
 def load_chunks(path: str | Path) -> list[dict]:
@@ -51,4 +53,6 @@ def build_engine(client: QdrantClient, chunks_path: str | Path, llm=None,
         llm=llm,
         threshold=REFUSAL_THRESHOLD,
         candidates=CANDIDATES,
+        min_score=MIN_SOURCE_SCORE,
+        max_per_report=MAX_CHUNKS_PER_REPORT,
     )

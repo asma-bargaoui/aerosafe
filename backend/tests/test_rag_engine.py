@@ -5,7 +5,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from app.services import rag_engine
-from app.services.rag_engine import ASRS_URL, REFUSAL, RagEngine
+from app.services.rag_engine import ASRS_URL, REFUSAL, RagEngine, select_sources
 from app.services.reranker import Reranker
 
 CHUNKS = {
@@ -188,3 +188,80 @@ def test_missing_engine_gives_a_clear_error(monkeypatch):
 
     with pytest.raises(RuntimeError, match="set_engine"):
         collect(rag_engine.query_rag("smoke"))
+
+
+def ranked_chunk(chunk_id, score, acn=None):
+    metadata = {"acn": acn} if acn else {}
+    return {"chunk_id": chunk_id, "text": chunk_id, "score": score, "metadata": metadata}
+
+
+def ids_of(chunks):
+    return [chunk["chunk_id"] for chunk in chunks]
+
+
+def test_select_drops_low_scores():
+    ranked = [ranked_chunk("a", 0.9), ranked_chunk("b", 0.05), ranked_chunk("c", 0.04)]
+
+    assert ids_of(select_sources(ranked, 5, 0.05, 2)) == ["a", "b"]
+
+
+def test_select_limits_each_report_and_keeps_order():
+    ranked = [ranked_chunk("a", 0.9, "1"), ranked_chunk("b", 0.8, "1"),
+              ranked_chunk("c", 0.7, "1"), ranked_chunk("d", 0.6, "2")]
+
+    assert ids_of(select_sources(ranked, 5, 0.05, 2)) == ["a", "b", "d"]
+
+
+def test_select_does_not_limit_chunks_without_acn():
+    ranked = [ranked_chunk(name, 0.9) for name in "abc"]
+
+    assert ids_of(select_sources(ranked, 5, 0.05, 1)) == ["a", "b", "c"]
+
+
+def test_select_stops_at_top_k():
+    ranked = [ranked_chunk(name, 0.9) for name in "abc"]
+
+    assert ids_of(select_sources(ranked, 2, 0.05, 2)) == ["a", "b"]
+
+
+def run_with_scores(raw_scores, acn="1", top_k=5, **options):
+    """Question posee a un moteur dont le reranker donne les scores bruts voulus."""
+    chunks = {name: {"chunk_id": name, "text": name, "metadata": {"acn": acn}}
+              for name in raw_scores}
+    reranker = Reranker(lambda query, texts: [raw_scores[t] for t in texts])
+    engine = RagEngine(FakeHybrid(chunks), reranker, chunks, fake_llm(), **options)
+    return collect(engine.query_rag("smoke", top_k=top_k))
+
+
+def test_next_report_chunks_fill_the_free_places():
+    chunks = {name: {"chunk_id": name, "text": name, "metadata": {"acn": name[0]}}
+              for name in ["a1", "a2", "a3", "b1"]}
+    raw = {"a1": 3.0, "a2": 2.0, "a3": 1.0, "b1": 0.0}
+    reranker = Reranker(lambda query, texts: [raw[t] for t in texts])
+    engine = RagEngine(FakeHybrid(chunks), reranker, chunks, fake_llm())
+
+    events = collect(engine.query_rag("smoke", top_k=3))
+
+    # b1 est 4e au reranking : il n'est garde que si tous les candidats reviennent
+    assert ids_of(events[2]["citations"]) == ["a1", "a2", "b1"]
+
+
+def test_confidence_is_the_mean_of_kept_sources():
+    events = run_with_scores({"a": 0.0, "b": -10.0})
+
+    assert ids_of(events[2]["citations"]) == ["a"]
+    assert events[-1]["confidence"] == events[-1]["best_score"] == 0.5
+
+
+def test_best_chunk_is_kept_even_if_min_score_is_above_it():
+    events = run_with_scores({"a": 0.0}, min_score=0.9)
+
+    assert ids_of(events[2]["citations"]) == ["a"]
+    assert events[-1]["refused"] is False
+
+
+def test_top_k_zero_refuses():
+    events = run_with_scores({"a": 0.0}, top_k=0)
+
+    assert events[-1]["refused"] is True
+    assert answer_of(events) == REFUSAL

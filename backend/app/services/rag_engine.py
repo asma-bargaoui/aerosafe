@@ -43,15 +43,36 @@ def elapsed_ms(start: float) -> float:
     return (time.perf_counter() - start) * 1000
 
 
+def select_sources(ranked: list[dict], top_k: int, min_score: float,
+                   max_per_report: int) -> list[dict]:
+    """Choisit au plus top_k extraits, sans changer l'ordre du classement."""
+    selected, per_report = [], {}
+    for chunk in ranked:
+        if len(selected) >= top_k:
+            break
+        if chunk["score"] < min_score:
+            continue
+        acn = chunk.get("metadata", {}).get("acn")
+        if acn:  # sans acn, pas de limite
+            if per_report.get(acn, 0) >= max_per_report:
+                continue
+            per_report[acn] = per_report.get(acn, 0) + 1
+        selected.append(chunk)
+    return selected
+
+
 class RagEngine:
     def __init__(self, hybrid, reranker, chunks_by_id: dict[str, dict], llm,
-                 threshold: float = 0.30, candidates: int = 20):
+                 threshold: float = 0.30, candidates: int = 20,
+                 min_score: float = 0.05, max_per_report: int = 2):
         self.hybrid = hybrid
         self.reranker = reranker
         self.chunks_by_id = chunks_by_id
         self.llm = llm
         self.threshold = threshold
         self.candidates = candidates
+        self.min_score = min_score
+        self.max_per_report = max_per_report
 
     async def warm_up(self) -> None:
         """Premiere execution a vide des modeles de recherche, sans le LLM."""
@@ -76,15 +97,19 @@ class RagEngine:
 
         yield {"type": "status", "message": "Reranking..."}
         step = time.perf_counter()
-        ranked = await asyncio.to_thread(
-            self.reranker.rerank, expand_query(query),
-            [self.chunks_by_id[chunk_id] for chunk_id in ids], top_k)
+        chunks = [self.chunks_by_id[chunk_id] for chunk_id in ids]
+        ranked = await asyncio.to_thread(  # tous les candidats sont rendus, classes
+            self.reranker.rerank, expand_query(query), chunks, len(chunks))
         rerank_ms = elapsed_ms(step)
 
         best_score = ranked[0]["score"] if ranked else 0.0
-        confidence = sum(c["score"] for c in ranked) / len(ranked) if ranked else 0.0
         refused = not ranked or best_score < self.threshold
-        citations = [] if refused else [to_citation(i, c) for i, c in enumerate(ranked, 1)]
+        # min(...) : sans refus, le meilleur extrait passe toujours le filtre
+        sources = [] if refused else select_sources(
+            ranked, top_k, min(self.min_score, best_score), self.max_per_report)
+        refused = not sources  # couvre aussi top_k=0 : jamais de LLM sans extrait
+        confidence = sum(c["score"] for c in sources) / len(sources) if sources else 0.0
+        citations = [to_citation(i, c) for i, c in enumerate(sources, 1)]
         yield {"type": "sources", "citations": citations}
 
         ttft_ms = None
@@ -95,7 +120,7 @@ class RagEngine:
             yield {"type": "token", "content": REFUSAL}
         else:
             step = time.perf_counter()
-            async for piece in stream_answer(self.llm, query, ranked):
+            async for piece in stream_answer(self.llm, query, sources):
                 if ttft_ms is None and piece.strip():
                     ttft_ms = elapsed_ms(start)
                 pieces.append(piece)

@@ -60,6 +60,8 @@ def test_settings_are_applied(client, chunks_path):
 
     assert engine.candidates == 20
     assert engine.threshold == 0.30
+    assert engine.min_score == 0.05
+    assert engine.max_per_report == 2
     assert engine.reranker.max_chars == 800
     assert engine.hybrid.dense.collection == "aerosafe_chunks"
     assert engine.llm is llm
