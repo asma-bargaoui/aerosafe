@@ -5,19 +5,39 @@
 
 import argparse
 import asyncio
-import time
 
 from dotenv import load_dotenv
 
-from backend.app.services.abbreviations import expand_query
 from backend.app.services.bm25 import BM25Index
 from backend.app.services.dense import DenseSearch
-from backend.app.services.llm import build_llm, stream_answer
+from backend.app.services.llm import build_llm
+from backend.app.services.rag_engine import RagEngine
 from backend.app.services.reranker import Reranker, fastembed_scorer
 from backend.app.services.retrieval import HybridSearch
 from backend.scripts.compare_search import CHUNKS_PATH, COLLECTION, open_index
 from ingestion.chunk import read_jsonl
 from ingestion.index_qdrant import fastembed_embedder
+
+
+def show_sources(citations: list[dict]) -> None:
+    print("\n\nSources :")
+    if not citations:
+        print("  aucune")
+    for citation in citations:
+        passage = " ".join(citation["text"].split())[:150]
+        print(f"  [{citation['index']}] {citation['chunk_id']}  "
+              f"score {citation['score']:.3f}  {passage}")
+
+
+def show_summary(done: dict) -> None:
+    ttft = "aucun mot" if done["ttft_ms"] is None else f"{done['ttft_ms']:.0f} ms"
+    steps = done["latencies"]
+    print(f"\nbest_score : {done['best_score']:.3f}   refused : {done['refused']}")
+    print(f"Recherche : {steps['search_ms']:.0f} ms   "
+          f"Reranking : {steps['rerank_ms']:.0f} ms   LLM : {steps['llm_ms']:.0f} ms")
+    print(f"Premier mot : {ttft}   Total : {done['total_latency_ms']:.0f} ms")
+    if done["invalid_citations"]:
+        print(f"ATTENTION, citations sans source : {done['invalid_citations']}")
 
 
 async def ask(question: str) -> None:
@@ -26,38 +46,30 @@ async def ask(question: str) -> None:
     client = open_index()
     try:
         chunks = list(read_jsonl(CHUNKS_PATH))
-        by_id = {chunk["chunk_id"]: chunk for chunk in chunks}
         dense = DenseSearch(client, fastembed_embedder(), COLLECTION)
-        hybrid = HybridSearch(dense, BM25Index(chunks))
-        reranker = Reranker(fastembed_scorer(), max_chars=800)
+        engine = RagEngine(
+            hybrid=HybridSearch(dense, BM25Index(chunks)),
+            reranker=Reranker(fastembed_scorer(), max_chars=800),
+            chunks_by_id={chunk["chunk_id"]: chunk for chunk in chunks},
+            llm=llm,
+        )
 
-        start = time.perf_counter()  # les modeles sont deja charges
-        ids = await hybrid.search(question, top_k=20, candidates=20)
+        await engine.warm_up()  # pour ne pas compter le premier calcul dans les temps
+
+        citations = []
+        async for event in engine.query_rag(question):
+            if event["type"] == "status":
+                print(event["message"])
+            elif event["type"] == "sources":
+                citations = event["citations"]
+                print()
+            elif event["type"] == "token":
+                print(event["content"], end="", flush=True)
+            elif event["type"] == "done":
+                show_sources(citations)
+                show_summary(event)
     finally:
         client.close()
-
-    candidates = [by_id[chunk_id] for chunk_id in ids]
-    sources = reranker.rerank(expand_query(question), candidates, top_k=5)
-    if not sources:
-        print("Aucun extrait trouve pour cette question.")
-        return
-
-    first_word = None
-    async for piece in stream_answer(llm, question, sources):
-        if first_word is None and piece.strip():
-            first_word = time.perf_counter() - start
-        print(piece, end="", flush=True)
-    total = time.perf_counter() - start
-
-    print("\n\nSources :")
-    for number, chunk in enumerate(sources, start=1):
-        passage = " ".join(chunk["text"].split())[:150]
-        print(f"  [{number}] {chunk['chunk_id']}  {passage}")
-
-    if first_word is None:
-        print(f"\nLe modele n'a rien repondu. Temps total : {total:.1f} s")
-    else:
-        print(f"\nPremier mot : {first_word:.1f} s   Total : {total:.1f} s")
 
 
 def main() -> None:

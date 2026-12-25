@@ -1,0 +1,133 @@
+"""Moteur RAG complet : recherche, reranking, refus et reponse avec citations."""
+
+import asyncio
+import re
+import time
+from collections.abc import AsyncGenerator
+
+from .abbreviations import expand_query
+from .llm import stream_answer
+
+REFUSAL = "The available reports do not contain enough evidence to answer this question."
+# Page de recherche ASRS, utilisee quand un chunk n'a pas sa propre adresse
+ASRS_URL = "https://asrs.arc.nasa.gov/search/database.html"
+
+# [1], mais aussi [1, 2] ou [1-3] ; les marques ASRS comme [Runway] sont ignorees
+CITATION = re.compile(r"\[(\d+(?:\s*[,;\-\u2013]\s*\d+)*)\]")
+
+
+def find_invalid_citations(answer: str, n_sources: int) -> list[int]:
+    """Numeros cites dans la reponse qui ne correspondent a aucune source."""
+    cited = {
+        int(number)
+        for group in CITATION.findall(answer)
+        for number in re.findall(r"\d+", group)
+    }
+    return sorted(n for n in cited if not 1 <= n <= n_sources)
+
+
+def to_citation(index: int, chunk: dict) -> dict:
+    metadata = chunk.get("metadata", {})
+    fields = ("acn", "date", "aircraft", "flight_phase", "sha256", "ingested_at")
+    return {
+        "index": index,
+        "chunk_id": chunk["chunk_id"],
+        "text": chunk["text"],
+        "score": chunk["score"],
+        **{field: metadata.get(field) for field in fields},  # absent -> None
+        "source_url": metadata.get("source_url") or ASRS_URL,
+    }
+
+
+def elapsed_ms(start: float) -> float:
+    return (time.perf_counter() - start) * 1000
+
+
+class RagEngine:
+    def __init__(self, hybrid, reranker, chunks_by_id: dict[str, dict], llm,
+                 threshold: float = 0.30, candidates: int = 20):
+        self.hybrid = hybrid
+        self.reranker = reranker
+        self.chunks_by_id = chunks_by_id
+        self.llm = llm
+        self.threshold = threshold
+        self.candidates = candidates
+
+    async def warm_up(self) -> None:
+        """Premiere execution a vide des modeles de recherche, sans le LLM."""
+        query = "warm up"
+        await self.hybrid.search(query, top_k=self.candidates, candidates=self.candidates)
+        chunks = list(self.chunks_by_id.values())[:self.candidates]
+        await asyncio.to_thread(self.reranker.rerank, query, chunks)
+
+    async def query_rag(self, query: str, filters: dict | None = None,
+                        top_k: int = 5) -> AsyncGenerator[dict, None]:
+        """Produit les evenements : status, status, sources, token..., done."""
+        if filters:
+            raise NotImplementedError(
+                "Les filtres ne sont pas encore geres (prevus a l'etape 4 bis).")
+
+        start = time.perf_counter()
+        yield {"type": "status", "message": "Recherche hybride..."}
+        step = time.perf_counter()
+        ids = await self.hybrid.search(query, top_k=self.candidates,
+                                       candidates=self.candidates)
+        search_ms = elapsed_ms(step)
+
+        yield {"type": "status", "message": "Reranking..."}
+        step = time.perf_counter()
+        ranked = await asyncio.to_thread(
+            self.reranker.rerank, expand_query(query),
+            [self.chunks_by_id[chunk_id] for chunk_id in ids], top_k)
+        rerank_ms = elapsed_ms(step)
+
+        best_score = ranked[0]["score"] if ranked else 0.0
+        confidence = sum(c["score"] for c in ranked) / len(ranked) if ranked else 0.0
+        refused = not ranked or best_score < self.threshold
+        citations = [] if refused else [to_citation(i, c) for i, c in enumerate(ranked, 1)]
+        yield {"type": "sources", "citations": citations}
+
+        ttft_ms = None
+        llm_ms = 0.0
+        pieces = []
+        if refused:
+            ttft_ms = elapsed_ms(start)
+            yield {"type": "token", "content": REFUSAL}
+        else:
+            step = time.perf_counter()
+            async for piece in stream_answer(self.llm, query, ranked):
+                if ttft_ms is None and piece.strip():
+                    ttft_ms = elapsed_ms(start)
+                pieces.append(piece)
+                yield {"type": "token", "content": piece}
+            llm_ms = elapsed_ms(step)
+
+        yield {
+            "type": "done",
+            "refused": refused,
+            "confidence": confidence,
+            "best_score": best_score,
+            "ttft_ms": ttft_ms,
+            "total_latency_ms": elapsed_ms(start),
+            "latencies": {"search_ms": search_ms, "rerank_ms": rerank_ms,
+                          "llm_ms": llm_ms},
+            "invalid_citations": find_invalid_citations("".join(pieces), len(citations)),
+        }
+
+
+_engine: RagEngine | None = None
+
+
+def set_engine(engine: RagEngine | None) -> None:
+    """Choisit le moteur utilise par query_rag (au demarrage de l'API)."""
+    global _engine
+    _engine = engine
+
+
+async def query_rag(query: str, filters: dict | None = None,
+                    top_k: int = 5) -> AsyncGenerator[dict, None]:
+    """Point d'entree de l'API."""
+    if _engine is None:
+        raise RuntimeError("Aucun moteur RAG : appelle set_engine(engine) au demarrage.")
+    async for event in _engine.query_rag(query, filters, top_k):
+        yield event
