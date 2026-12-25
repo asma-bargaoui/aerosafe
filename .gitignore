@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# données : seulement l'échantillon va dans Git
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/sample_asrs.csv
+data/processed/*
+!data/processed/.gitkeep
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# modèles et caches
+models/
+.cache/

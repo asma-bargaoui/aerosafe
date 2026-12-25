@@ -1,0 +1,6 @@
+# Partie M1 (ingestion). Python 3.11 recommandé (stack du projet).
+pandas>=2.2
+qdrant-client>=1.9,<1.10   # serveur Qdrant v1.9 (cahier des charges, ch. 6)
+fastembed>=0.3             # BAAI/bge-small-en-v1.5, 384 dimensions, sans PyTorch
+tokenizers>=0.15           # comptage exact des tokens pour le chunking
+pytest>=8
