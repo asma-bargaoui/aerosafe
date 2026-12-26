@@ -122,6 +122,7 @@ def test_refusal_does_not_call_the_llm(options, query):
     assert answer_of(events) == REFUSAL
     assert events[-1]["refused"] is True
     assert events[-1]["latencies"]["llm_ms"] == 0
+    assert events[-1]["missing_citations"] is False
 
 
 @pytest.mark.parametrize("threshold, refused", [(0.49, False), (0.5, False), (0.51, True)])
@@ -139,11 +140,26 @@ def test_invalid_citations_are_reported():
     assert done["invalid_citations"] == [0, 3, 7]
 
 
+@pytest.mark.parametrize("answer, missing", [
+    ("Reported smoke [1].", False),     # citee
+    ("Reported smoke.", True),          # non citee
+    ("Reported smoke [3].", True),      # seulement un numero invalide
+    ("Reported smoke [0].", True),
+    ("Reported smoke [1, 2].", False),  # plusieurs numeros
+    ("A [1]. B [7].", False),           # une citation valide suffit
+])
+def test_missing_citations(answer, missing):
+    done = collect(make_engine(llm=fake_llm(answer)).query_rag("smoke"))[-1]
+
+    assert done["missing_citations"] is missing
+
+
 def test_done_has_all_fields():
     done = collect(make_engine().query_rag("smoke"))[-1]
 
     assert set(done) == {"type", "refused", "confidence", "best_score", "ttft_ms",
-                         "total_latency_ms", "latencies", "invalid_citations"}
+                         "total_latency_ms", "latencies", "invalid_citations",
+                         "missing_citations"}
     assert set(done["latencies"]) == {"search_ms", "rerank_ms", "llm_ms"}
     assert done["confidence"] == done["best_score"] == 0.5
     assert 0 <= done["ttft_ms"] <= done["total_latency_ms"]

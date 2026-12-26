@@ -17,14 +17,23 @@ ASRS_URL = "https://asrs.arc.nasa.gov/search/database.html"
 CITATION = re.compile(r"\[(\d+(?:\s*[,;\-\u2013]\s*\d+)*)\]")
 
 
-def find_invalid_citations(answer: str, n_sources: int) -> list[int]:
-    """Numeros cites dans la reponse qui ne correspondent a aucune source."""
-    cited = {
+def cited_numbers(answer: str) -> set[int]:
+    """Tous les numeros cites dans la reponse, valides ou non."""
+    return {
         int(number)
         for group in CITATION.findall(answer)
         for number in re.findall(r"\d+", group)
     }
-    return sorted(n for n in cited if not 1 <= n <= n_sources)
+
+
+def find_invalid_citations(answer: str, n_sources: int) -> list[int]:
+    """Numeros cites dans la reponse qui ne correspondent a aucune source."""
+    return sorted(n for n in cited_numbers(answer) if not 1 <= n <= n_sources)
+
+
+def has_valid_citation(answer: str, n_sources: int) -> bool:
+    """Vrai si au moins un numero cite correspond a une source."""
+    return any(1 <= n <= n_sources for n in cited_numbers(answer))
 
 
 def to_citation(index: int, chunk: dict) -> dict:
@@ -133,6 +142,7 @@ class RagEngine:
                 yield {"type": "token", "content": piece}
             llm_ms = elapsed_ms(step)
 
+        answer = "".join(pieces)
         yield {
             "type": "done",
             "refused": refused,
@@ -142,7 +152,8 @@ class RagEngine:
             "total_latency_ms": elapsed_ms(start),
             "latencies": {"search_ms": search_ms, "rerank_ms": rerank_ms,
                           "llm_ms": llm_ms},
-            "invalid_citations": find_invalid_citations("".join(pieces), len(citations)),
+            "invalid_citations": find_invalid_citations(answer, len(citations)),
+            "missing_citations": not refused and not has_valid_citation(answer, len(citations)),
         }
 
 

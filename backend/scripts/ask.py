@@ -32,6 +32,8 @@ def show_summary(done: dict) -> None:
     print(f"Premier mot : {ttft}   Total : {done['total_latency_ms']:.0f} ms")
     if done["invalid_citations"]:
         print(f"ATTENTION, citations sans source : {done['invalid_citations']}")
+    if done["missing_citations"]:
+        print("ATTENTION, reponse sans citation valide")
 
 
 async def ask(question: str, filters: dict) -> None:
