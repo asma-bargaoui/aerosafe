@@ -1,4 +1,4 @@
-"""Ajoute les sigles d'aviation aux questions (expression longue -> sigle)."""
+"""Sigles d'aviation dans les questions (expression longue -> sigle)."""
 
 import re
 
@@ -18,14 +18,39 @@ ABBREVIATIONS = {
 }
 
 
+SEPARATOR = r"[\s\-\u2010-\u2015]+"  # espaces et tirets, y compris les tirets longs
+
+
+def _whole_words(pattern: str) -> str:
+    """Motif limite a des mots entiers, pluriel accepte."""
+    plural = "" if pattern.endswith("(y|ies)") else "s?"  # deja prevu pour advisor(y|ies)
+    return rf"\b{pattern}{plural}\b"
+
+
+def replace_with_acronyms(query: str) -> str:
+    """Remplace chaque expression longue par son sigle, sans toucher au reste.
+
+    Quand le sigle accompagne deja l'expression entre parentheses, il n'est
+    garde qu'une fois : "resolution advisory (RA)" -> "RA".
+    """
+    for acronym, pattern in ABBREVIATIONS.items():
+        long_form = _whole_words(pattern.replace(" ", SEPARATOR))
+        short_form = rf"\b{acronym}s?\b"
+        for found in (rf"{long_form}\s*\(\s*{short_form}\s*\)",
+                      rf"{short_form}\s*\(\s*{long_form}\s*\)",
+                      long_form):
+            query = re.sub(found, acronym, query, flags=re.IGNORECASE)
+    return query
+
+
 def expand_query(query: str) -> str:
     """Retourne la question, suivie des sigles des expressions trouvees."""
-    # Tirets (y compris les tirets longs) et espaces multiples -> un espace
-    text = re.sub(r"[\s\-\u2010-\u2015]+", " ", query.lower())
+    # Tirets et espaces multiples -> un espace
+    text = re.sub(SEPARATOR, " ", query.lower())
     added = [
         acronym
         for acronym, pattern in ABBREVIATIONS.items()
-        if re.search(rf"\b{pattern}", text)
+        if re.search(_whole_words(pattern), text)
         and not re.search(rf"\b{acronym.lower()}s?\b", text)
     ]
     return " ".join([query, *added])

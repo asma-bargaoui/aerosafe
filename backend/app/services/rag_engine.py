@@ -5,7 +5,7 @@ import re
 import time
 from collections.abc import AsyncGenerator
 
-from .abbreviations import expand_query
+from .abbreviations import replace_with_acronyms
 from .filters import resolve_filters
 from .llm import stream_answer
 
@@ -105,7 +105,7 @@ class RagEngine:
         step = time.perf_counter()
         chunks = [self.chunks_by_id[chunk_id] for chunk_id in ids]
         ranked = await asyncio.to_thread(  # tous les candidats sont rendus, classes
-            self.reranker.rerank, expand_query(query), chunks, len(chunks))
+            self.reranker.rerank, replace_with_acronyms(query), chunks, len(chunks))
         rerank_ms = elapsed_ms(step)
 
         best_score = ranked[0]["score"] if ranked else 0.0

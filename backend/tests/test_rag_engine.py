@@ -150,17 +150,27 @@ def test_done_has_all_fields():
     assert done["invalid_citations"] == []
 
 
-def test_reranker_receives_the_expanded_query():
-    received = []
+def test_reranker_gets_the_acronym_and_llm_gets_the_question():
+    reranked, prompts = [], []
+
+    class SpyLLM(GenericFakeChatModel):
+        def _stream(self, messages, *args, **kwargs):
+            prompts.append(messages[-1].content)
+            return super()._stream(messages, *args, **kwargs)
 
     def scorer(query, texts):
-        received.append(query)
+        reranked.append(query)
         return [0.0] * len(texts)
 
-    engine = RagEngine(FakeHybrid(), Reranker(scorer), CHUNKS, fake_llm())
-    collect(engine.query_rag("resolution advisory"))
+    llm = SpyLLM(messages=iter([AIMessage(content="ok [1]")]))
+    engine = RagEngine(FakeHybrid(), Reranker(scorer), CHUNKS, llm)
+    question = "Which resolution advisories were reported?"
 
-    assert received == ["resolution advisory RA"]
+    collect(engine.query_rag(question))
+
+    assert reranked == ["Which RA were reported?"]
+    assert len(prompts) == 1
+    assert prompts[0].endswith(f"Question: {question}")
 
 
 def test_filters_are_resolved_and_passed_to_the_search():
