@@ -7,11 +7,10 @@
 import argparse
 import asyncio
 
-from dotenv import load_dotenv
-
 from backend.app.services.factory import build_engine
 from backend.app.services.filters import resolve_filters
 from backend.scripts.compare_search import CHUNKS_PATH, open_index
+from dotenv import load_dotenv
 
 
 def show_sources(citations: list[dict]) -> None:

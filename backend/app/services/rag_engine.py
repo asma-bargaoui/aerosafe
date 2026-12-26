@@ -47,7 +47,8 @@ def elapsed_ms(start: float) -> float:
 def select_sources(ranked: list[dict], top_k: int, min_score: float,
                    max_per_report: int) -> list[dict]:
     """Choisit au plus top_k extraits, sans changer l'ordre du classement."""
-    selected, per_report = [], {}
+    selected: list[dict] = []
+    per_report: dict[str, int] = {}
     for chunk in ranked:
         if len(selected) >= top_k:
             break

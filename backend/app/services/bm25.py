@@ -48,7 +48,7 @@ class BM25Index:
         found = [
             (chunk_id, score)
             for chunk_id, score, words, metadata in zip(
-                self.chunk_ids, scores, self.words, self.metadatas)
+                self.chunk_ids, scores, self.words, self.metadatas, strict=True)
             if words.intersection(query_tokens) and matches(metadata, allowed or {})
         ]
         found.sort(key=lambda item: (-item[1], item[0]))

@@ -30,4 +30,4 @@ class HybridSearch:
             asyncio.to_thread(self.bm25.search, expand_query(query), candidates,
                               allowed),
         )
-        return [chunk_id for chunk_id, _ in rrf(rankings)[:top_k]]
+        return [chunk_id for chunk_id, _ in rrf(list(rankings))[:top_k]]

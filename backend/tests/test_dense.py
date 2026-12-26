@@ -85,6 +85,16 @@ def test_empty_set_of_allowed_values_gives_nothing(client, embed):
     assert embed.received == []
 
 
+@pytest.mark.parametrize("payload", [None, {}])
+def test_point_without_chunk_id_gives_a_clear_error(embed, payload):
+    class BrokenClient:
+        def search(self, *args, **kwargs):
+            return [qm.ScoredPoint(id=7, version=0, score=1.0, payload=payload)]
+
+    with pytest.raises(ValueError, match="Point 7 .* sans chunk_id"):
+        DenseSearch(BrokenClient(), embed).search("traffic")
+
+
 def test_results_work_with_rrf(client, embed):
     dense = DenseSearch(client, embed).search("traffic")
 

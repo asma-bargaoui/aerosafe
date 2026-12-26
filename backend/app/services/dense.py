@@ -55,4 +55,11 @@ class DenseSearch:
             ])
         hits = self.client.search(self.collection, query_vector=vector,
                                   query_filter=query_filter, limit=top_k)
-        return [hit.payload["chunk_id"] for hit in hits]
+        chunk_ids = []
+        for hit in hits:
+            if hit.payload is None or "chunk_id" not in hit.payload:
+                raise ValueError(
+                    f"Point {hit.id} de la collection '{self.collection}' sans chunk_id : "
+                    "relance l'indexation.")
+            chunk_ids.append(hit.payload["chunk_id"])
+        return chunk_ids

@@ -7,13 +7,12 @@ import argparse
 import asyncio
 from pathlib import Path
 
-from qdrant_client import QdrantClient
-
 from backend.app.services.bm25 import BM25Index
 from backend.app.services.dense import DenseSearch
 from backend.app.services.retrieval import HybridSearch
 from ingestion.chunk import read_jsonl
 from ingestion.index_qdrant import fastembed_embedder
+from qdrant_client import QdrantClient
 
 CHUNKS_PATH = Path("data/processed/chunks.jsonl")
 QDRANT_PATH = Path("data/processed/qdrant_local")

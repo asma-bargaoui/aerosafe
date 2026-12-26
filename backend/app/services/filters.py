@@ -55,7 +55,7 @@ def resolve_filters(filters: dict, metadatas: Iterable[dict]) -> dict[str, set[s
                     and (year_max is None or year <= year_max))
         tests["date"] = in_period
 
-    allowed = {field: set() for field in tests}
+    allowed: dict[str, set[str]] = {field: set() for field in tests}
     for metadata in metadatas:
         for field, test in tests.items():
             allowed[field].update(v for v in _values(metadata.get(field)) if test(v))
