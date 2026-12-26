@@ -23,6 +23,21 @@ def _year(date: str) -> int | None:
     return int(year) if len(year) == 4 and year.isdecimal() else None
 
 
+def _is_blank(value) -> bool:
+    """Vrai pour None et pour un texte vide ou fait d'espaces."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _check_types(wanted: dict) -> None:
+    for key, value in wanted.items():
+        if key in ("flight_phase", "aircraft"):
+            if not isinstance(value, str):
+                raise ValueError(f"{key} doit etre un texte, pas {type(value).__name__}.")
+        # bool est une sous-classe de int : True serait lu comme l'annee 1
+        elif not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(f"{key} doit etre un entier, pas {type(value).__name__}.")
+
+
 def resolve_filters(filters: dict, metadatas: Iterable[dict]) -> dict[str, set[str]]:
     """Traduit les filtres demandes en valeurs autorisees, champ par champ.
 
@@ -33,7 +48,8 @@ def resolve_filters(filters: dict, metadatas: Iterable[dict]) -> dict[str, set[s
     if unknown:
         raise ValueError(f"Filtre inconnu : {', '.join(unknown)}. "
                          f"Filtres possibles : {', '.join(FILTER_KEYS)}.")
-    wanted = {key: value for key, value in filters.items() if value is not None}
+    wanted = {key: value for key, value in filters.items() if not _is_blank(value)}
+    _check_types(wanted)
     year_min, year_max = wanted.get("year_min"), wanted.get("year_max")
     if year_min is not None and year_max is not None and year_min > year_max:
         raise ValueError(f"year_min ({year_min}) est apres year_max ({year_max}).")

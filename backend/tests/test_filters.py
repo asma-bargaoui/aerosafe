@@ -112,6 +112,30 @@ def test_invalid_filters(filters, message):
         resolve_filters(filters, METADATAS.values())
 
 
+@pytest.mark.parametrize("key", ["flight_phase", "aircraft"])
+@pytest.mark.parametrize("value", [737, 1.5, True, ["Cruise"], b"Cruise"])
+def test_text_filters_must_be_text(key, value):
+    with pytest.raises(ValueError, match=f"{key} doit etre un texte"):
+        resolve_filters({key: value}, METADATAS.values())
+
+
+@pytest.mark.parametrize("key", ["year_min", "year_max"])
+@pytest.mark.parametrize("value", ["2021", 2021.0, True, False, [2021]])
+def test_year_filters_must_be_integers(key, value):
+    with pytest.raises(ValueError, match=f"{key} doit etre un entier"):
+        resolve_filters({key: value}, METADATAS.values())
+
+
+@pytest.mark.parametrize("key", ["flight_phase", "aircraft", "year_min", "year_max"])
+@pytest.mark.parametrize("value", ["", "   ", "\t\n"])
+def test_blank_text_means_no_filter(key, value):
+    assert resolve_filters({key: value}, METADATAS.values()) == {}
+
+
+def test_blank_text_keeps_the_other_filters():
+    assert found({"flight_phase": "  ", "aircraft": "b737"}) == ["c1", "c3"]
+
+
 @pytest.mark.parametrize("filters", [
     {"flight_phase": "final approach"},
     {"flight_phase": "taxi"},

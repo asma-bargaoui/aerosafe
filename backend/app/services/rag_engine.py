@@ -112,6 +112,11 @@ class RagEngine:
 
         yield {"type": "status", "message": "Reranking..."}
         step = time.perf_counter()
+        missing = [chunk_id for chunk_id in ids if chunk_id not in self.chunks_by_id]
+        if missing:
+            raise RuntimeError(
+                f"L'index ne correspond plus aux extraits (chunk_id inconnu : {missing[0]}). "
+                "Relance : python -m backend.scripts.index_local")
         chunks = [self.chunks_by_id[chunk_id] for chunk_id in ids]
         ranked = await asyncio.to_thread(  # tous les candidats sont rendus, classes
             self.reranker.rerank, replace_with_acronyms(query), chunks, len(chunks))

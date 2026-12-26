@@ -1,8 +1,10 @@
 import copy
+import sys
+from types import ModuleType
 
 import pytest
 
-from app.services.reranker import Reranker, sigmoid
+from app.services.reranker import Reranker, fastembed_scorer, sigmoid
 
 CHUNKS = [
     {"chunk_id": "c1", "text": "bird strike"},
@@ -77,3 +79,29 @@ def test_max_chars_limits_only_what_the_scorer_reads(max_chars, expected):
 
     assert received == [expected]
     assert result[0]["text"] == "abcdefgh"
+
+
+def test_fastembed_scorer_uses_the_cross_encoder(monkeypatch):
+    models, calls = [], []
+
+    class FakeCrossEncoder:
+        def __init__(self, model_name):
+            models.append(model_name)
+
+        def rerank(self, query, texts):
+            calls.append((query, texts))
+            return (i for i in range(len(texts)))  # un generateur, comme FastEmbed
+
+    # Faux module : FastEmbed n'est pas importe, rien n'est telecharge
+    fake_module = ModuleType("fastembed.rerank.cross_encoder")
+    fake_module.TextCrossEncoder = FakeCrossEncoder  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "fastembed.rerank.cross_encoder", fake_module)
+
+    scorer = fastembed_scorer("fake-model")
+    scores = scorer("tcas", ["a", "b"])
+    scorer("tcas", ["c"])
+
+    assert scores == [0.0, 1.0]
+    assert all(type(score) is float for score in scores)
+    assert models == ["fake-model"]  # le modele est charge une seule fois
+    assert calls == [("tcas", ["a", "b"]), ("tcas", ["c"])]

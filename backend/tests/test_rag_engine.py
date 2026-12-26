@@ -211,6 +211,13 @@ def test_unknown_filter_is_an_error():
         collect(make_engine().query_rag("smoke", filters={"acn": "1"}))
 
 
+def test_unknown_chunk_id_is_a_clear_error():
+    engine = make_engine(llm=ForbiddenLLM(messages=iter([])), ids=("c1", "absent"))
+
+    with pytest.raises(RuntimeError, match="absent.*backend.scripts.index_local"):
+        collect(engine.query_rag("smoke"))
+
+
 def test_llm_errors_are_not_hidden():
     engine = make_engine(llm=BrokenLLM(messages=iter([])))
 
