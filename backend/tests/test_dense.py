@@ -69,6 +69,22 @@ def test_top_k_limits_results(client, embed):
     assert DenseSearch(client, embed).search("traffic", top_k=2) == ["c1", "c2"]
 
 
+def test_filter_is_applied_before_top_k(client, embed):
+    client.set_payload("aerosafe_chunks", payload={"aircraft": "A320"}, points=[0])
+
+    found = DenseSearch(client, embed).search("traffic", top_k=1,
+                                              allowed={"aircraft": {"A320"}})
+
+    assert found == ["c3"]  # le point 0 est c3, le plus loin de la question
+
+
+def test_empty_set_of_allowed_values_gives_nothing(client, embed):
+    allowed = {"aircraft": set()}
+
+    assert DenseSearch(client, embed).search("traffic", allowed=allowed) == []
+    assert embed.received == []
+
+
 def test_results_work_with_rrf(client, embed):
     dense = DenseSearch(client, embed).search("traffic")
 

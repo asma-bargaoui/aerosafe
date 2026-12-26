@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from qdrant_client import QdrantClient
+from qdrant_client.http import models as qm
 
 Embedder = Callable[[list[str]], list[list[float]]]
 
@@ -33,11 +34,25 @@ class DenseSearch:
         self.embed = embed
         self.collection = collection
 
-    def search(self, query: str, top_k: int = 20) -> list[str]:
-        """Retourne au plus top_k chunk_id, du plus proche au moins proche."""
+    def search(self, query: str, top_k: int = 20,
+               allowed: dict[str, set[str]] | None = None) -> list[str]:
+        """Retourne au plus top_k chunk_id, du plus proche au moins proche.
+
+        `allowed` (voir filters.py) est applique par Qdrant pendant la recherche.
+        """
         if not query.strip():
+            return []
+        # Un champ sans aucune valeur possible : aucun chunk ne peut convenir
+        if allowed and not all(allowed.values()):
             return []
 
         vector = self.embed([QUERY_PREFIX + query])[0]
-        hits = self.client.search(self.collection, query_vector=vector, limit=top_k)
+        query_filter = None
+        if allowed:
+            query_filter = qm.Filter(must=[
+                qm.FieldCondition(key=field, match=qm.MatchAny(any=sorted(values)))
+                for field, values in allowed.items()
+            ])
+        hits = self.client.search(self.collection, query_vector=vector,
+                                  query_filter=query_filter, limit=top_k)
         return [hit.payload["chunk_id"] for hit in hits]

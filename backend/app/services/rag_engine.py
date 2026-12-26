@@ -6,6 +6,7 @@ import time
 from collections.abc import AsyncGenerator
 
 from .abbreviations import expand_query
+from .filters import resolve_filters
 from .llm import stream_answer
 
 REFUSAL = "The available reports do not contain enough evidence to answer this question."
@@ -83,16 +84,20 @@ class RagEngine:
 
     async def query_rag(self, query: str, filters: dict | None = None,
                         top_k: int = 5) -> AsyncGenerator[dict, None]:
-        """Produit les evenements : status, status, sources, token..., done."""
-        if filters:
-            raise NotImplementedError(
-                "Les filtres ne sont pas encore geres (prevus a l'etape 4 bis).")
+        """Produit les evenements : status, status, sources, token..., done.
+
+        `filters` : flight_phase, aircraft, year_min, year_max (voir filters.py).
+        """
+        allowed = None
+        if filters:  # avant tout evenement : un filtre invalide leve ValueError
+            metadatas = (c.get("metadata", {}) for c in self.chunks_by_id.values())
+            allowed = resolve_filters(filters, metadatas)
 
         start = time.perf_counter()
         yield {"type": "status", "message": "Recherche hybride..."}
         step = time.perf_counter()
         ids = await self.hybrid.search(query, top_k=self.candidates,
-                                       candidates=self.candidates)
+                                       candidates=self.candidates, allowed=allowed)
         search_ms = elapsed_ms(step)
 
         yield {"type": "status", "message": "Reranking..."}

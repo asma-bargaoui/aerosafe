@@ -21,7 +21,8 @@ class FakeHybrid:
     def __init__(self, ids=("c1", "c2")):
         self.ids = list(ids)
 
-    async def search(self, query, top_k=20, candidates=20):
+    async def search(self, query, top_k=20, candidates=20, allowed=None):
+        self.allowed = allowed
         return self.ids[:top_k] if query.strip() else []
 
 
@@ -88,7 +89,7 @@ def test_warm_up_searches_and_reranks_without_the_llm():
     searches, reranked = [], []
 
     class SpyHybrid(FakeHybrid):
-        async def search(self, query, top_k=20, candidates=20):
+        async def search(self, query, top_k=20, candidates=20, allowed=None):
             searches.append((top_k, candidates))
             return await super().search(query, top_k, candidates)
 
@@ -162,8 +163,25 @@ def test_reranker_receives_the_expanded_query():
     assert received == ["resolution advisory RA"]
 
 
-def test_filters_are_not_supported_yet():
-    with pytest.raises(NotImplementedError, match="4 bis"):
+def test_filters_are_resolved_and_passed_to_the_search():
+    engine = make_engine()
+
+    collect(engine.query_rag("smoke", filters={"aircraft": "a32"}))
+
+    assert engine.hybrid.allowed == {"aircraft": {"A320"}}
+
+
+@pytest.mark.parametrize("filters", [None, {}, {"aircraft": None, "year_min": None}])
+def test_without_filter_the_search_is_not_limited(filters):
+    engine = make_engine()
+
+    collect(engine.query_rag("smoke", filters=filters))
+
+    assert not engine.hybrid.allowed
+
+
+def test_unknown_filter_is_an_error():
+    with pytest.raises(ValueError, match="acn"):
         collect(make_engine().query_rag("smoke", filters={"acn": "1"}))
 
 

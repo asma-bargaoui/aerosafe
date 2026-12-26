@@ -13,9 +13,11 @@ class FakeSearch:
         self.results = results
         self.barrier = barrier
         self.calls = []
+        self.allowed = []
 
-    def search(self, query, top_k=20):
+    def search(self, query, top_k=20, allowed=None):
         self.calls.append((query, top_k))
+        self.allowed.append(allowed)
         if self.barrier:
             self.barrier.wait()  # attend que l'autre recherche arrive aussi
         return self.results[:top_k]
@@ -54,6 +56,15 @@ def test_only_bm25_receives_the_expanded_query():
 
     assert dense.calls == [("resolution advisory", 20)]
     assert bm25.calls == [("resolution advisory RA", 20)]
+
+
+@pytest.mark.parametrize("allowed", [None, {"aircraft": {"A320"}}])
+def test_allowed_is_passed_to_both_searches(allowed):
+    dense, bm25 = FakeSearch(["a"]), FakeSearch(["b"])
+
+    run(HybridSearch(dense, bm25), "tcas", allowed=allowed)
+
+    assert dense.allowed == bm25.allowed == [allowed]
 
 
 @pytest.mark.parametrize("query", ["", "   "])
