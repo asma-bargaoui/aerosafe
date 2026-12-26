@@ -21,7 +21,9 @@ def fastembed_embedder(model_name: str = EMBEDDING_MODEL) -> Embedder:
     # Import ici : les tests n'ont pas besoin de charger FastEmbed
     from fastembed import TextEmbedding
 
-    model = TextEmbedding(model_name=model_name)
+    # Un seul thread : apres la recherche, les threads de l'embedder genent le
+    # reranker (mesure : 700 ms au lieu de 315 ms)
+    model = TextEmbedding(model_name=model_name, threads=1)
     return lambda texts: [v.tolist() for v in model.embed(texts, batch_size=64)]
 
 

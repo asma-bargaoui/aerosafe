@@ -4,7 +4,12 @@ import pytest
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
-from app.services.dense import QUERY_PREFIX, DenseSearch
+from app.services.dense import (
+    EMBEDDING_MODEL,
+    QUERY_PREFIX,
+    DenseSearch,
+    fastembed_embedder,
+)
 from app.services.fusion import rrf
 
 # Faux vecteurs : plus ils pointent dans la direction de la question, plus c'est proche
@@ -41,6 +46,20 @@ def client():
 @pytest.fixture
 def embed():
     return FakeEmbed()
+
+
+def test_fastembed_uses_a_single_thread(monkeypatch):
+    received = {}
+
+    class FakeTextEmbedding:  # aucun modele telecharge
+        def __init__(self, **options):
+            received.update(options)
+
+    monkeypatch.setattr("fastembed.TextEmbedding", FakeTextEmbedding)
+
+    fastembed_embedder()
+
+    assert received == {"model_name": EMBEDDING_MODEL, "threads": 1}
 
 
 def test_results_go_from_closest_to_farthest(client, embed):
