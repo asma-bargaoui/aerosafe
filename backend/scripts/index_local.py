@@ -7,12 +7,11 @@
 import argparse
 from pathlib import Path
 
-from qdrant_client import QdrantClient
-from qdrant_client.http import models as qm
-
 from backend.app.services.dense import DenseSearch
 from ingestion.chunk import read_jsonl
 from ingestion.index_qdrant import ensure_collection, fastembed_embedder, index_chunks
+from qdrant_client import QdrantClient
+from qdrant_client.http import models as qm
 
 CHUNKS_PATH = Path("data/processed/chunks.jsonl")
 QDRANT_PATH = "data/processed/qdrant_local"
