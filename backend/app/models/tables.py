@@ -1,8 +1,9 @@
+
 """SQLAlchemy 2.0 table definitions aligned with Cahier des charges ch. 7.5."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -25,7 +26,7 @@ from app.core.database import Base
 
 def utc_now() -> datetime:
     """Return a timezone-aware UTC timestamp."""
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Incident(Base):
