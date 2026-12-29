@@ -1,0 +1,53 @@
+# syntax=docker/dockerfile:1
+
+# =============================================================================
+# Stage 1: Build wheels/dependencies without polluting runtime image
+# =============================================================================
+FROM python:3.11-slim AS builder
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /build
+
+COPY requirements-backend.txt .
+
+RUN python -m venv --without-pip /opt/venv \
+    && python -m pip --python /opt/venv/bin/python install --no-cache-dir --no-compile -r requirements-backend.txt \
+    && find /opt/venv -type d -name "__pycache__" -exec rm -rf {} + \
+    && find /opt/venv -type f \( -name "*.pyc" -o -name "*.pyo" -o -name "*.a" \) -delete \
+    && rm -rf /opt/venv/lib/python3.11/site-packages/pip* \
+              /opt/venv/lib/python3.11/site-packages/setuptools* \
+              /opt/venv/lib/python3.11/site-packages/wheel*
+
+# =============================================================================
+# Stage 2: Minimal, rootless runtime image (no dev tools, no .env, no PyTorch)
+# =============================================================================
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH="/app" \
+    HF_HOME="/var/cache/aerosafe/hf" \
+    FASTEMBED_CACHE_PATH="/var/cache/aerosafe/fastembed" \
+    APP_PORT=8000
+
+RUN groupadd --gid 10001 appgroup \
+    && useradd --uid 10001 --gid appgroup --shell /usr/sbin/nologin --create-home appuser \
+    && mkdir -p /app /var/cache/aerosafe/hf /var/cache/aerosafe/fastembed /app/data/processed \
+    && chown -R appuser:appgroup /app /var/cache/aerosafe
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --chown=appuser:appgroup backend/app /app/app
+
+USER 10001:10001
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "-c", "import os, urllib.request; port = os.getenv('APP_PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=3).read()"]
+
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${APP_PORT:-8000}"]
