@@ -1,4 +1,3 @@
-
 """SQLAlchemy 2.0 table definitions aligned with Cahier des charges ch. 7.5."""
 
 from __future__ import annotations
