@@ -33,7 +33,7 @@ async def get_db_session(
     manager: DatabaseManager = Depends(get_db_manager),
 ) -> AsyncGenerator[AsyncSession, None]:
     """Yield an async SQLAlchemy session with automatic rollback on failure."""
-    async for session in session_scope(manager.session_factory):
+    async with session_scope(manager.session_factory) as session:
         yield session
 
 

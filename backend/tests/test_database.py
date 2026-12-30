@@ -34,7 +34,7 @@ async def db_manager():
 
 
 async def test_incident_model_crud(db_manager):
-    async for session in session_scope(db_manager.session_factory):
+    async with session_scope(db_manager.session_factory) as session:
         incident = Incident(
             acn="1780062",
             date="2021-01",
@@ -57,7 +57,7 @@ async def test_incident_model_crud(db_manager):
 
 
 async def test_conversation_message_crud_and_cascade_delete(db_manager):
-    async for session in session_scope(db_manager.session_factory):
+    async with session_scope(db_manager.session_factory) as session:
         conv = await create_conversation(session, title="Approach review")
         msg1 = await add_message(session, conv.id, role="user", content="What happened?")
         msg2 = await add_message(session, conv.id, role="assistant", content="TCAS RA [1].")
@@ -79,7 +79,7 @@ async def test_conversation_message_crud_and_cascade_delete(db_manager):
 
 async def test_record_rag_exchange_and_feedback_relationships(db_manager):
     session_id = str(uuid4())
-    async for session in session_scope(db_manager.session_factory):
+    async with session_scope(db_manager.session_factory) as session:
         query_row = await record_rag_exchange(
             session,
             session_id=session_id,
@@ -129,11 +129,24 @@ async def test_record_rag_exchange_and_feedback_relationships(db_manager):
 
 async def test_session_scope_rolls_back_on_error(db_manager):
     conv_id = str(uuid4())
+    rolled_back = False
+
     with pytest.raises(RuntimeError, match="forced failure"):
-        async for session in session_scope(db_manager.session_factory):
+        async with session_scope(db_manager.session_factory) as session:
+            original_rollback = session.rollback
+
+            async def _spy_rollback() -> None:
+                nonlocal rolled_back
+                rolled_back = True
+                await original_rollback()
+
+            session.rollback = _spy_rollback  # type: ignore[method-assign]
             session.add(Conversation(id=conv_id, title="Should rollback"))
             await session.flush()
+            assert await session.get(Conversation, conv_id) is not None
             raise RuntimeError("forced failure")
 
-    async for session in session_scope(db_manager.session_factory):
-        assert await session.get(Conversation, conv_id) is None
+    assert rolled_back is True
+
+    async with session_scope(db_manager.session_factory) as verification_session:
+        assert await verification_session.get(Conversation, conv_id) is None

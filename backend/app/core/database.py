@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from sqlalchemy import event, text
@@ -89,13 +90,17 @@ def build_database_manager(settings: Settings) -> DatabaseManager:
     )
 
 
+@asynccontextmanager
 async def session_scope(
     session_factory: async_sessionmaker[AsyncSession],
-) -> AsyncGenerator[AsyncSession, None]:
-    """Yield an async session and roll back automatically on error."""
+) -> AsyncIterator[AsyncSession]:
+    """Yield an async session, rolling back on error and always closing it."""
     async with session_factory() as session:
         try:
             yield session
-        except Exception:
-            await session.rollback()
+        except BaseException:
+            if session.in_transaction():
+                await session.rollback()
             raise
+        finally:
+            await session.close()

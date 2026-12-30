@@ -41,7 +41,7 @@ async def _persist_exchange_safely(
     if db_manager is None:
         return None
     try:
-        async for session in session_scope(db_manager.session_factory):
+        async with session_scope(db_manager.session_factory) as session:
             row = await record_rag_exchange(
                 session,
                 session_id=session_id,
