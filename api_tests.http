@@ -1,0 +1,101 @@
+# AeroSafe AI — Collection de tests HTTP (M4 Backend)
+# Compatible avec l'extension VS Code "REST Client" et les IDE JetBrains.
+# Remplacez @baseUrl si votre backend tourne sur un autre port (ex. 8002).
+
+@baseUrl = http://localhost:8000
+@conversationId = 00000000-0000-0000-0000-000000000001
+@queryId = 1
+
+### 1. Healthcheck (API, PostgreSQL, Qdrant, retrieval, LLM)
+GET {{baseUrl}}/health
+
+### 2. Chat streaming SSE (Nominal)
+POST {{baseUrl}}/api/v1/chat/stream
+Content-Type: application/json
+
+{
+  "prompt": "What factors were reported in TCAS RA events during approach?",
+  "top_k": 5,
+  "filters": {
+    "flight_phase": "Final Approach"
+  }
+}
+
+### 3. Chat streaming SSE — validation 422 (prompt vide)
+POST {{baseUrl}}/api/v1/chat/stream
+Content-Type: application/json
+
+{
+  "prompt": ""
+}
+
+### 4. Chat streaming SSE — validation 422 (champ interdit extra="forbid")
+POST {{baseUrl}}/api/v1/chat/stream
+Content-Type: application/json
+
+{
+  "prompt": "TCAS RA approach",
+  "unexpected_field": true
+}
+
+### 5. Chat synchrone (JSON complet)
+POST {{baseUrl}}/api/v1/chat/sync
+Content-Type: application/json
+
+{
+  "prompt": "Find incidents where a TCAS RA occurred during approach.",
+  "top_k": 5
+}
+
+### 6. Historique paginé
+GET {{baseUrl}}/api/v1/history?limit=10&offset=0
+
+### 7. Créer une conversation
+POST {{baseUrl}}/api/v1/conversations
+Content-Type: application/json
+
+{
+  "title": "Revue sécurité approche"
+}
+
+### 8. Lister les conversations
+GET {{baseUrl}}/api/v1/conversations?limit=20&offset=0
+
+### 9. Détail d'une conversation
+GET {{baseUrl}}/api/v1/conversations/{{conversationId}}
+
+### 10. Ajouter un message à une conversation
+POST {{baseUrl}}/api/v1/conversations/{{conversationId}}/messages
+Content-Type: application/json
+
+{
+  "role": "user",
+  "content": "What factors were reported in Final Approach incidents?"
+}
+
+### 11. Supprimer une conversation
+DELETE {{baseUrl}}/api/v1/conversations/{{conversationId}}
+
+### 12. Envoyer un feedback (utile / pas utile)
+POST {{baseUrl}}/api/v1/feedback
+Content-Type: application/json
+
+{
+  "query_id": {{queryId}},
+  "useful": true,
+  "comment": "Citations claires et pertinentes."
+}
+
+### 13. Lire les feedbacks d'une requête
+GET {{baseUrl}}/api/v1/feedback/{{queryId}}
+
+### 14. Feedback invalide 422 (ni query_id ni message_id)
+POST {{baseUrl}}/api/v1/feedback
+Content-Type: application/json
+
+{
+  "useful": true
+}
+
+### 15. Conversation inexistante (404)
+GET {{baseUrl}}/api/v1/conversations/00000000-0000-0000-0000-000000000999
