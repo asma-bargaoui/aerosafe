@@ -41,6 +41,19 @@ def format_excerpts(chunks: list[dict]) -> str:
     return "\n\n".join(f"[{i}] {chunk['text']}" for i, chunk in enumerate(chunks, start=1))
 
 
+def create_llm(base_url: str, api_key: str, model: str, timeout: float = 30) -> BaseChatModel:
+    """Cree le client d'un LLM compatible OpenAI."""
+    from langchain_openai import ChatOpenAI
+
+    return ChatOpenAI(
+        base_url=base_url,
+        api_key=SecretStr(api_key),
+        model=model,
+        temperature=0,
+        timeout=timeout,
+    )
+
+
 def build_llm() -> BaseChatModel:
     """Cree le client du LLM a partir des variables d'environnement."""
     missing = [name for name in ENV_VARS if not os.getenv(name)]
@@ -51,14 +64,10 @@ def build_llm() -> BaseChatModel:
             "Ajoute-les dans le fichier .env a la racine."
         )
 
-    from langchain_openai import ChatOpenAI
-
-    return ChatOpenAI(
+    return create_llm(
         base_url=os.environ["LLM_BASE_URL"],
-        api_key=SecretStr(os.environ["LLM_API_KEY"]),
+        api_key=os.environ["LLM_API_KEY"],
         model=os.environ["LLM_MODEL"],
-        temperature=0,
-        timeout=30,
     )
 
 

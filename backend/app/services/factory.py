@@ -38,6 +38,8 @@ def build_engine(
     llm=None,
     embed: Embedder | None = None,
     scorer: Scorer | None = None,
+    collection: str = COLLECTION,
+    threshold: float = REFUSAL_THRESHOLD,
 ) -> RagEngine:
     """Construit le moteur. L'appelant reste responsable de fermer le client."""
     chunks = load_chunks(chunks_path)
@@ -49,13 +51,13 @@ def build_engine(
     if scorer is None:
         scorer = fastembed_scorer()
 
-    dense = DenseSearch(client, embed, COLLECTION)
+    dense = DenseSearch(client, embed, collection)
     return RagEngine(
         hybrid=HybridSearch(dense, BM25Index(chunks)),
         reranker=Reranker(scorer, max_chars=RERANK_MAX_CHARS),
         chunks_by_id={chunk["chunk_id"]: chunk for chunk in chunks},
         llm=llm,
-        threshold=REFUSAL_THRESHOLD,
+        threshold=threshold,
         candidates=CANDIDATES,
         min_score=MIN_SOURCE_SCORE,
         max_per_report=MAX_CHUNKS_PER_REPORT,
