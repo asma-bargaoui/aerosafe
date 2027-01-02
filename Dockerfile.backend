@@ -10,10 +10,10 @@ ENV PIP_NO_CACHE_DIR=1 \
 
 WORKDIR /build
 
-COPY requirements-backend.txt .
+COPY requirements-backend.txt requirements-rag.txt ./
 
 RUN python -m venv --without-pip /opt/venv \
-    && python -m pip --python /opt/venv/bin/python install --no-cache-dir --no-compile -r requirements-backend.txt \
+    && python -m pip --python /opt/venv/bin/python install --no-cache-dir --no-compile -r requirements-backend.txt -r requirements-rag.txt \
     && find /opt/venv -type d -name "__pycache__" -exec rm -rf {} + \
     && find /opt/venv -type f \( -name "*.pyc" -o -name "*.pyo" -o -name "*.a" \) -delete \
     && rm -rf /opt/venv/lib/python3.11/site-packages/pip* \

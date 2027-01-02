@@ -42,10 +42,12 @@ def test_top_k_limits_results(index):
 
 
 def test_tie_is_sorted_by_chunk_id():
-    index = BM25Index([
-        {"chunk_id": "b", "text": "engine fire"},
-        {"chunk_id": "a", "text": "engine fire"},
-    ])
+    index = BM25Index(
+        [
+            {"chunk_id": "b", "text": "engine fire"},
+            {"chunk_id": "a", "text": "engine fire"},
+        ]
+    )
 
     assert index.search("fire") == ["a", "b"]
 
@@ -60,6 +62,21 @@ def test_from_jsonl_reads_utf8(tmp_path):
     path.write_text(line + "\n\n", encoding="utf-8")
 
     assert BM25Index.from_jsonl(path).search("détectée") == ["c1"]
+
+
+def test_filter_is_applied_before_top_k():
+    index = BM25Index(
+        [
+            {"chunk_id": "a", "text": "engine fire", "metadata": {"aircraft": "A320"}},
+            {"chunk_id": "b", "text": "engine fire", "metadata": {"aircraft": "B737-800"}},
+        ]
+    )
+
+    assert index.search("fire", top_k=1, allowed={"aircraft": {"B737-800"}}) == ["b"]
+
+
+def test_empty_set_of_allowed_values_gives_nothing(index):
+    assert index.search("TCAS", allowed={"aircraft": set()}) == []
 
 
 def test_results_work_with_rrf(index):

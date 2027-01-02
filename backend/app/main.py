@@ -24,6 +24,7 @@ from app.schemas.common import HealthResponse
 from app.services.dense import DenseSearch, build_fastembed_embedder, check_qdrant_health
 from app.services.llm import build_llm_provider
 from app.services.rag import RAGService
+from app.services.rag_service import RagEngineService, build_rag_service
 from app.services.retrieval import HybridRetriever
 
 logger = logging.getLogger(__name__)
@@ -111,11 +112,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # 4. LLM provider & RAG Service
         llm_provider = build_llm_provider(cfg)
         application.state.llm_provider = llm_provider
-        application.state.rag_service = RAGService(
+        rag_service: RAGService | RagEngineService = RAGService(
             retriever=retriever,
             llm_provider=llm_provider,
             refusal_threshold=cfg.refusal_threshold,
         )
+        if cfg.preload_retrieval and cfg.llm_configured and qdrant_client is not None:
+            try:
+                rag_service = await build_rag_service(cfg, qdrant_client)
+            except Exception:
+                logger.exception("M2 RAG engine unavailable; using the basic RAGService.")
+        application.state.rag_service = rag_service
 
         try:
             yield
@@ -184,6 +191,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "status": "ok" if (retriever and retriever.corpus_size > 0) else "degraded",
             "bm25_chunks": retriever.corpus_size if retriever else 0,
             "dense_enabled": bool(retriever and retriever.dense_search is not None),
+            "engine": type(getattr(request.app.state, "rag_service", None)).__name__,
         }
 
         llm_health: dict[str, Any] = {
