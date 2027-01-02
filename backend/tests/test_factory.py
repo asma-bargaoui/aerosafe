@@ -45,10 +45,13 @@ def client():
         "aerosafe_chunks",
         vectors_config=qm.VectorParams(size=2, distance=qm.Distance.COSINE),
     )
-    client.upsert("aerosafe_chunks", points=[
-        qm.PointStruct(id=i, vector=[1.0, float(i)], payload={"chunk_id": c["chunk_id"]})
-        for i, c in enumerate(CHUNKS)
-    ])
+    client.upsert(
+        "aerosafe_chunks",
+        points=[
+            qm.PointStruct(id=i, vector=[1.0, float(i)], payload={"chunk_id": c["chunk_id"]})
+            for i, c in enumerate(CHUNKS)
+        ],
+    )
     yield client
     client.close()
 

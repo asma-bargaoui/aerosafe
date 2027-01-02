@@ -30,11 +30,10 @@ class Reranker:
             return []
 
         # Seul le scorer voit le texte coupe ; [:None] garde tout le texte
-        texts = [chunk["text"][:self.max_chars] for chunk in chunks]
+        texts = [chunk["text"][: self.max_chars] for chunk in chunks]
         raw_scores = self.scorer(query, texts)
         scored = [
-            {**chunk, "score": sigmoid(raw)}
-            for chunk, raw in zip(chunks, raw_scores, strict=True)
+            {**chunk, "score": sigmoid(raw)} for chunk, raw in zip(chunks, raw_scores, strict=True)
         ]
         scored.sort(key=lambda chunk: (-chunk["score"], chunk["chunk_id"]))
         return scored[:top_k]

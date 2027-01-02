@@ -36,9 +36,11 @@ def replace_with_acronyms(query: str) -> str:
     for acronym, pattern in ABBREVIATIONS.items():
         long_form = _whole_words(pattern.replace(" ", SEPARATOR))
         short_form = rf"\b{acronym}s?\b"
-        for found in (rf"{long_form}\s*\(\s*{short_form}\s*\)",
-                      rf"{short_form}\s*\(\s*{long_form}\s*\)",
-                      long_form):
+        for found in (
+            rf"{long_form}\s*\(\s*{short_form}\s*\)",
+            rf"{short_form}\s*\(\s*{long_form}\s*\)",
+            long_form,
+        ):
             query = re.sub(found, acronym, query, flags=re.IGNORECASE)
     return query
 

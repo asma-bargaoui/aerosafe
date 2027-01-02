@@ -6,11 +6,11 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from .bm25 import BM25Index
-from .semantic import DenseSearch, Embedder, fastembed_embedder
 from .generation import build_llm
+from .hybrid import HybridSearch
 from .rag_engine import RagEngine
 from .reranker import Reranker, Scorer, fastembed_scorer
-from .hybrid import HybridSearch
+from .semantic import DenseSearch, Embedder, fastembed_embedder
 
 CANDIDATES = 20
 RERANK_MAX_CHARS = 800
@@ -32,9 +32,13 @@ def load_chunks(path: str | Path) -> list[dict]:
     return chunks
 
 
-def build_engine(client: QdrantClient, chunks_path: str | Path, llm=None,
-                 embed: Embedder | None = None,
-                 scorer: Scorer | None = None) -> RagEngine:
+def build_engine(
+    client: QdrantClient,
+    chunks_path: str | Path,
+    llm=None,
+    embed: Embedder | None = None,
+    scorer: Scorer | None = None,
+) -> RagEngine:
     """Construit le moteur. L'appelant reste responsable de fermer le client."""
     chunks = load_chunks(chunks_path)
     # Le LLM d'abord : une variable manquante est signalee avant de charger les modeles

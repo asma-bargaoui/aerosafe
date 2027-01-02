@@ -63,7 +63,7 @@ def test_original_chunks_are_not_modified():
 
     Reranker(fake_scorer).rerank("tcas", CHUNKS)
 
-    assert CHUNKS == before
+    assert before == CHUNKS
 
 
 @pytest.mark.parametrize("max_chars, expected", [(None, "abcdefgh"), (3, "abc"), (100, "abcdefgh")])

@@ -4,13 +4,13 @@ import pytest
 from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
+from app.services.fusion import rrf
 from app.services.semantic import (
     EMBEDDING_MODEL,
     QUERY_PREFIX,
     DenseSearch,
     fastembed_embedder,
 )
-from app.services.fusion import rrf
 
 # Faux vecteurs : plus ils pointent dans la direction de la question, plus c'est proche
 VECTORS = {"c1": [1.0, 0.0], "c2": [0.7, 0.7], "c3": [0.0, 1.0]}
@@ -35,10 +35,13 @@ def client():
         "aerosafe_chunks",
         vectors_config=qm.VectorParams(size=2, distance=qm.Distance.COSINE),
     )
-    client.upsert("aerosafe_chunks", points=[
-        qm.PointStruct(id=i, vector=vector, payload={"chunk_id": chunk_id})
-        for i, (chunk_id, vector) in enumerate(reversed(VECTORS.items()))
-    ])
+    client.upsert(
+        "aerosafe_chunks",
+        points=[
+            qm.PointStruct(id=i, vector=vector, payload={"chunk_id": chunk_id})
+            for i, (chunk_id, vector) in enumerate(reversed(VECTORS.items()))
+        ],
+    )
     yield client
     client.close()
 
@@ -91,8 +94,7 @@ def test_top_k_limits_results(client, embed):
 def test_filter_is_applied_before_top_k(client, embed):
     client.set_payload("aerosafe_chunks", payload={"aircraft": "A320"}, points=[0])
 
-    found = DenseSearch(client, embed).search("traffic", top_k=1,
-                                              allowed={"aircraft": {"A320"}})
+    found = DenseSearch(client, embed).search("traffic", top_k=1, allowed={"aircraft": {"A320"}})
 
     assert found == ["c3"]  # le point 0 est c3, le plus loin de la question
 

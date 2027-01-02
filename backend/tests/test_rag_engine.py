@@ -9,10 +9,18 @@ from app.services.rag_engine import ASRS_URL, REFUSAL, RagEngine, select_sources
 from app.services.reranker import Reranker
 
 CHUNKS = {
-    "c1": {"chunk_id": "c1", "text": "smoke in the cabin",
-           "metadata": {"acn": "1", "date": "2021-01", "aircraft": "A320",
-                        "flight_phase": "Cruise", "sha256": "abc",
-                        "ingested_at": "2026-01-01T00:00:00Z"}},
+    "c1": {
+        "chunk_id": "c1",
+        "text": "smoke in the cabin",
+        "metadata": {
+            "acn": "1",
+            "date": "2021-01",
+            "aircraft": "A320",
+            "flight_phase": "Cruise",
+            "sha256": "abc",
+            "ingested_at": "2026-01-01T00:00:00Z",
+        },
+    },
     "c2": {"chunk_id": "c2", "text": "odor on descent", "metadata": {"acn": "2"}},
 }
 
@@ -72,15 +80,27 @@ def test_citations_have_all_fields():
     citation = collect(make_engine().query_rag("smoke"))[2]["citations"][0]
 
     assert citation == {
-        "index": 1, "chunk_id": "c1", "text": "smoke in the cabin", "score": 0.5,
-        "acn": "1", "date": "2021-01", "aircraft": "A320", "flight_phase": "Cruise",
-        "sha256": "abc", "ingested_at": "2026-01-01T00:00:00Z", "source_url": ASRS_URL,
+        "index": 1,
+        "chunk_id": "c1",
+        "text": "smoke in the cabin",
+        "score": 0.5,
+        "acn": "1",
+        "date": "2021-01",
+        "aircraft": "A320",
+        "flight_phase": "Cruise",
+        "sha256": "abc",
+        "ingested_at": "2026-01-01T00:00:00Z",
+        "source_url": ASRS_URL,
     }
 
 
 def test_source_url_from_metadata_is_kept():
-    chunk = {"chunk_id": "c1", "text": "x", "score": 0.5,
-             "metadata": {"source_url": "https://example.org/report"}}
+    chunk = {
+        "chunk_id": "c1",
+        "text": "x",
+        "score": 0.5,
+        "metadata": {"source_url": "https://example.org/report"},
+    }
 
     assert rag_engine.to_citation(1, chunk)["source_url"] == "https://example.org/report"
 
@@ -98,8 +118,9 @@ def test_warm_up_searches_and_reranks_without_the_llm():
         return [0.0] * len(texts)
 
     chunks = {f"c{i}": {"chunk_id": f"c{i}", "text": "x"} for i in range(10)}
-    engine = RagEngine(SpyHybrid(), Reranker(scorer), chunks,
-                       ForbiddenLLM(messages=iter([])), candidates=7)
+    engine = RagEngine(
+        SpyHybrid(), Reranker(scorer), chunks, ForbiddenLLM(messages=iter([])), candidates=7
+    )
 
     asyncio.run(engine.warm_up())
 
@@ -107,11 +128,14 @@ def test_warm_up_searches_and_reranks_without_the_llm():
     assert reranked == [7]
 
 
-@pytest.mark.parametrize("options, query", [
-    ({"raw": -10.0}, "smoke"),  # score trop bas
-    ({"ids": ()}, "smoke"),     # aucun extrait
-    ({}, "   "),                # question vide
-])
+@pytest.mark.parametrize(
+    "options, query",
+    [
+        ({"raw": -10.0}, "smoke"),  # score trop bas
+        ({"ids": ()}, "smoke"),  # aucun extrait
+        ({}, "   "),  # question vide
+    ],
+)
 def test_refusal_does_not_call_the_llm(options, query):
     engine = make_engine(llm=ForbiddenLLM(messages=iter([])), **options)
 
@@ -140,14 +164,17 @@ def test_invalid_citations_are_reported():
     assert done["invalid_citations"] == [0, 3, 7]
 
 
-@pytest.mark.parametrize("answer, missing", [
-    ("Reported smoke [1].", False),     # citee
-    ("Reported smoke.", True),          # non citee
-    ("Reported smoke [3].", True),      # seulement un numero invalide
-    ("Reported smoke [0].", True),
-    ("Reported smoke [1, 2].", False),  # plusieurs numeros
-    ("A [1]. B [7].", False),           # une citation valide suffit
-])
+@pytest.mark.parametrize(
+    "answer, missing",
+    [
+        ("Reported smoke [1].", False),  # citee
+        ("Reported smoke.", True),  # non citee
+        ("Reported smoke [3].", True),  # seulement un numero invalide
+        ("Reported smoke [0].", True),
+        ("Reported smoke [1, 2].", False),  # plusieurs numeros
+        ("A [1]. B [7].", False),  # une citation valide suffit
+    ],
+)
 def test_missing_citations(answer, missing):
     done = collect(make_engine(llm=fake_llm(answer)).query_rag("smoke"))[-1]
 
@@ -157,9 +184,17 @@ def test_missing_citations(answer, missing):
 def test_done_has_all_fields():
     done = collect(make_engine().query_rag("smoke"))[-1]
 
-    assert set(done) == {"type", "refused", "confidence", "best_score", "ttft_ms",
-                         "total_latency_ms", "latencies", "invalid_citations",
-                         "missing_citations"}
+    assert set(done) == {
+        "type",
+        "refused",
+        "confidence",
+        "best_score",
+        "ttft_ms",
+        "total_latency_ms",
+        "latencies",
+        "invalid_citations",
+        "missing_citations",
+    }
     assert set(done["latencies"]) == {"search_ms", "rerank_ms", "llm_ms"}
     assert done["confidence"] == done["best_score"] == 0.5
     assert 0 <= done["ttft_ms"] <= done["total_latency_ms"]
@@ -257,8 +292,12 @@ def test_select_drops_low_scores():
 
 
 def test_select_limits_each_report_and_keeps_order():
-    ranked = [ranked_chunk("a", 0.9, "1"), ranked_chunk("b", 0.8, "1"),
-              ranked_chunk("c", 0.7, "1"), ranked_chunk("d", 0.6, "2")]
+    ranked = [
+        ranked_chunk("a", 0.9, "1"),
+        ranked_chunk("b", 0.8, "1"),
+        ranked_chunk("c", 0.7, "1"),
+        ranked_chunk("d", 0.6, "2"),
+    ]
 
     assert ids_of(select_sources(ranked, 5, 0.05, 2)) == ["a", "b", "d"]
 
@@ -277,16 +316,19 @@ def test_select_stops_at_top_k():
 
 def run_with_scores(raw_scores, acn="1", top_k=5, **options):
     """Question posee a un moteur dont le reranker donne les scores bruts voulus."""
-    chunks = {name: {"chunk_id": name, "text": name, "metadata": {"acn": acn}}
-              for name in raw_scores}
+    chunks = {
+        name: {"chunk_id": name, "text": name, "metadata": {"acn": acn}} for name in raw_scores
+    }
     reranker = Reranker(lambda query, texts: [raw_scores[t] for t in texts])
     engine = RagEngine(FakeHybrid(chunks), reranker, chunks, fake_llm(), **options)
     return collect(engine.query_rag("smoke", top_k=top_k))
 
 
 def test_next_report_chunks_fill_the_free_places():
-    chunks = {name: {"chunk_id": name, "text": name, "metadata": {"acn": name[0]}}
-              for name in ["a1", "a2", "a3", "b1"]}
+    chunks = {
+        name: {"chunk_id": name, "text": name, "metadata": {"acn": name[0]}}
+        for name in ["a1", "a2", "a3", "b1"]
+    }
     raw = {"a1": 3.0, "a2": 2.0, "a3": 1.0, "b1": 0.0}
     reranker = Reranker(lambda query, texts: [raw[t] for t in texts])
     engine = RagEngine(FakeHybrid(chunks), reranker, chunks, fake_llm())

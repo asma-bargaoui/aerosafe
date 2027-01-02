@@ -20,9 +20,7 @@ CITATION = re.compile(r"\[(\d+(?:\s*[,;\-\u2013]\s*\d+)*)\]")
 def cited_numbers(answer: str) -> set[int]:
     """Tous les numeros cites dans la reponse, valides ou non."""
     return {
-        int(number)
-        for group in CITATION.findall(answer)
-        for number in re.findall(r"\d+", group)
+        int(number) for group in CITATION.findall(answer) for number in re.findall(r"\d+", group)
     }
 
 
@@ -53,8 +51,9 @@ def elapsed_ms(start: float) -> float:
     return (time.perf_counter() - start) * 1000
 
 
-def select_sources(ranked: list[dict], top_k: int, min_score: float,
-                   max_per_report: int) -> list[dict]:
+def select_sources(
+    ranked: list[dict], top_k: int, min_score: float, max_per_report: int
+) -> list[dict]:
     """Choisit au plus top_k extraits, sans changer l'ordre du classement."""
     selected: list[dict] = []
     per_report: dict[str, int] = {}
@@ -73,9 +72,17 @@ def select_sources(ranked: list[dict], top_k: int, min_score: float,
 
 
 class RagEngine:
-    def __init__(self, hybrid, reranker, chunks_by_id: dict[str, dict], llm,
-                 threshold: float = 0.30, candidates: int = 20,
-                 min_score: float = 0.05, max_per_report: int = 2):
+    def __init__(
+        self,
+        hybrid,
+        reranker,
+        chunks_by_id: dict[str, dict],
+        llm,
+        threshold: float = 0.30,
+        candidates: int = 20,
+        min_score: float = 0.05,
+        max_per_report: int = 2,
+    ):
         self.hybrid = hybrid
         self.reranker = reranker
         self.chunks_by_id = chunks_by_id
@@ -89,11 +96,12 @@ class RagEngine:
         """Premiere execution a vide des modeles de recherche, sans le LLM."""
         query = "warm up"
         await self.hybrid.search(query, top_k=self.candidates, candidates=self.candidates)
-        chunks = list(self.chunks_by_id.values())[:self.candidates]
+        chunks = list(self.chunks_by_id.values())[: self.candidates]
         await asyncio.to_thread(self.reranker.rerank, query, chunks)
 
-    async def query_rag(self, query: str, filters: dict | None = None,
-                        top_k: int = 5) -> AsyncGenerator[dict, None]:
+    async def query_rag(
+        self, query: str, filters: dict | None = None, top_k: int = 5
+    ) -> AsyncGenerator[dict, None]:
         """Produit les evenements : status, status, sources, token..., done.
 
         `filters` : flight_phase, aircraft, year_min, year_max (voir filters.py).
@@ -106,8 +114,9 @@ class RagEngine:
         start = time.perf_counter()
         yield {"type": "status", "message": "Recherche hybride..."}
         step = time.perf_counter()
-        ids = await self.hybrid.search(query, top_k=self.candidates,
-                                       candidates=self.candidates, allowed=allowed)
+        ids = await self.hybrid.search(
+            query, top_k=self.candidates, candidates=self.candidates, allowed=allowed
+        )
         search_ms = elapsed_ms(step)
 
         yield {"type": "status", "message": "Reranking..."}
@@ -116,17 +125,22 @@ class RagEngine:
         if missing:
             raise RuntimeError(
                 f"L'index ne correspond plus aux extraits (chunk_id inconnu : {missing[0]}). "
-                "Relance : python -m backend.scripts.index_local")
+                "Relance : python -m backend.scripts.index_local"
+            )
         chunks = [self.chunks_by_id[chunk_id] for chunk_id in ids]
         ranked = await asyncio.to_thread(  # tous les candidats sont rendus, classes
-            self.reranker.rerank, replace_with_acronyms(query), chunks, len(chunks))
+            self.reranker.rerank, replace_with_acronyms(query), chunks, len(chunks)
+        )
         rerank_ms = elapsed_ms(step)
 
         best_score = ranked[0]["score"] if ranked else 0.0
         refused = not ranked or best_score < self.threshold
         # min(...) : sans refus, le meilleur extrait passe toujours le filtre
-        sources = [] if refused else select_sources(
-            ranked, top_k, min(self.min_score, best_score), self.max_per_report)
+        sources = (
+            []
+            if refused
+            else select_sources(ranked, top_k, min(self.min_score, best_score), self.max_per_report)
+        )
         refused = not sources  # couvre aussi top_k=0 : jamais de LLM sans extrait
         confidence = sum(c["score"] for c in sources) / len(sources) if sources else 0.0
         citations = [to_citation(i, c) for i, c in enumerate(sources, 1)]
@@ -155,8 +169,7 @@ class RagEngine:
             "best_score": best_score,
             "ttft_ms": ttft_ms,
             "total_latency_ms": elapsed_ms(start),
-            "latencies": {"search_ms": search_ms, "rerank_ms": rerank_ms,
-                          "llm_ms": llm_ms},
+            "latencies": {"search_ms": search_ms, "rerank_ms": rerank_ms, "llm_ms": llm_ms},
             "invalid_citations": find_invalid_citations(answer, len(citations)),
             "missing_citations": not refused and not has_valid_citation(answer, len(citations)),
         }
@@ -171,8 +184,9 @@ def set_engine(engine: RagEngine | None) -> None:
     _engine = engine
 
 
-async def query_rag(query: str, filters: dict | None = None,
-                    top_k: int = 5) -> AsyncGenerator[dict, None]:
+async def query_rag(
+    query: str, filters: dict | None = None, top_k: int = 5
+) -> AsyncGenerator[dict, None]:
     """Point d'entree de l'API."""
     if _engine is None:
         raise RuntimeError("Aucun moteur RAG : appelle set_engine(engine) au demarrage.")

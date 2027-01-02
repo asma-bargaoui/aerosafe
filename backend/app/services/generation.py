@@ -28,10 +28,12 @@ A smell, an alert or a symptom is an observation, not a cause.
 9. Be concise: at most three sentences per report."""
 
 # Les extraits et la question sont des valeurs : leurs accolades ne sont pas interpretees
-PROMPT = ChatPromptTemplate.from_messages([
-    ("system", SYSTEM_PROMPT),
-    ("human", "Sources:\n{excerpts}\n\nQuestion: {question}"),
-])
+PROMPT = ChatPromptTemplate.from_messages(
+    [
+        ("system", SYSTEM_PROMPT),
+        ("human", "Sources:\n{excerpts}\n\nQuestion: {question}"),
+    ]
+)
 
 
 def format_excerpts(chunks: list[dict]) -> str:
@@ -44,8 +46,10 @@ def build_llm() -> BaseChatModel:
     missing = [name for name in ENV_VARS if not os.getenv(name)]
     if missing:
         # Seuls les noms sont affiches, jamais les valeurs
-        raise RuntimeError(f"Variable(s) manquante(s) : {', '.join(missing)}. "
-                           "Ajoute-les dans le fichier .env a la racine.")
+        raise RuntimeError(
+            f"Variable(s) manquante(s) : {', '.join(missing)}. "
+            "Ajoute-les dans le fichier .env a la racine."
+        )
 
     from langchain_openai import ChatOpenAI
 
@@ -58,8 +62,9 @@ def build_llm() -> BaseChatModel:
     )
 
 
-async def stream_answer(llm: BaseChatModel, question: str,
-                        chunks: list[dict]) -> AsyncIterator[str]:
+async def stream_answer(
+    llm: BaseChatModel, question: str, chunks: list[dict]
+) -> AsyncIterator[str]:
     """Rend la reponse morceau par morceau, sans les morceaux vides."""
     values = {"excerpts": format_excerpts(chunks), "question": question}
     async for message in (PROMPT | llm).astream(values):

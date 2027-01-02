@@ -87,10 +87,13 @@ def test_empty_pieces_are_ignored():
     assert collect(WithEmptyPieces(messages=iter([])), []) == ["Hello", " world"]
 
 
-@pytest.mark.parametrize("sent", [
-    ["Smoke 【1】."],  # citation entiere
-    ["Smoke 【", "1】."],  # citation coupee entre 2 morceaux
-])
+@pytest.mark.parametrize(
+    "sent",
+    [
+        ["Smoke 【1】."],  # citation entiere
+        ["Smoke 【", "1】."],  # citation coupee entre 2 morceaux
+    ],
+)
 def test_wide_brackets_become_square_brackets(sent):
     class WithWideBrackets(GenericFakeChatModel):
         def _stream(self, messages, stop=None, run_manager=None, **kwargs):

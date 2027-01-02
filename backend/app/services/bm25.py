@@ -34,8 +34,9 @@ class BM25Index:
         with open(path, encoding="utf-8") as f:
             return cls([json.loads(line) for line in f if line.strip()])
 
-    def search(self, query: str, top_k: int = 20,
-               allowed: dict[str, set[str]] | None = None) -> list[str]:
+    def search(
+        self, query: str, top_k: int = 20, allowed: dict[str, set[str]] | None = None
+    ) -> list[str]:
         """Retourne au plus top_k chunk_id, du meilleur au moins bon.
 
         `allowed` (voir filters.py) est applique avant de couper a top_k.
@@ -48,7 +49,8 @@ class BM25Index:
         found = [
             (chunk_id, score)
             for chunk_id, score, words, metadata in zip(
-                self.chunk_ids, scores, self.words, self.metadatas, strict=True)
+                self.chunk_ids, scores, self.words, self.metadatas, strict=True
+            )
             if words.intersection(query_tokens) and matches(metadata, allowed or {})
         ]
         found.sort(key=lambda item: (-item[1], item[0]))

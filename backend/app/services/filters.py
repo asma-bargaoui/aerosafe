@@ -46,8 +46,9 @@ def resolve_filters(filters: dict, metadatas: Iterable[dict]) -> dict[str, set[s
     """
     unknown = sorted(set(filters) - set(FILTER_KEYS))
     if unknown:
-        raise ValueError(f"Filtre inconnu : {', '.join(unknown)}. "
-                         f"Filtres possibles : {', '.join(FILTER_KEYS)}.")
+        raise ValueError(
+            f"Filtre inconnu : {', '.join(unknown)}. Filtres possibles : {', '.join(FILTER_KEYS)}."
+        )
     wanted = {key: value for key, value in filters.items() if not _is_blank(value)}
     _check_types(wanted)
     year_min, year_max = wanted.get("year_min"), wanted.get("year_max")
@@ -57,18 +58,23 @@ def resolve_filters(filters: dict, metadatas: Iterable[dict]) -> dict[str, set[s
     tests = {}
     if "flight_phase" in wanted:
         phase = wanted["flight_phase"].strip().casefold()
-        tests["flight_phase"] = lambda value: phase in (
-            part.strip().casefold() for part in value.split(";"))
+        tests["flight_phase"] = lambda value: (
+            phase in (part.strip().casefold() for part in value.split(";"))
+        )
     if "aircraft" in wanted:
         aircraft = wanted["aircraft"].strip().casefold()
         # Pas de decoupage : "Light Transport; Low Wing" est un seul avion
         tests["aircraft"] = lambda value: aircraft in value.casefold()
     if year_min is not None or year_max is not None:
+
         def in_period(value):
             year = _year(value)
-            return (year is not None
-                    and (year_min is None or year >= year_min)
-                    and (year_max is None or year <= year_max))
+            return (
+                year is not None
+                and (year_min is None or year >= year_min)
+                and (year_max is None or year <= year_max)
+            )
+
         tests["date"] = in_period
 
     allowed: dict[str, set[str]] = {field: set() for field in tests}
