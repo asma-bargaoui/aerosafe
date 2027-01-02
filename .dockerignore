@@ -1,0 +1,33 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Version control & editor
+.git
+.gitignore
+.github
+.vscode
+
+# Python virtualenvs & caches
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+
+# Large local data and caches (mounted via volumes when needed)
+data/raw/*
+data/processed/qdrant_local
+models
+.cache
+
+# Tests & docs (not needed in runtime image)
+tests
+backend/tests
+docs
+*.md
