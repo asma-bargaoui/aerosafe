@@ -6,11 +6,11 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from .bm25 import BM25Index
-from .dense import DenseSearch, Embedder, fastembed_embedder
-from .llm import build_llm
+from .semantic import DenseSearch, Embedder, fastembed_embedder
+from .generation import build_llm
 from .rag_engine import RagEngine
 from .reranker import Reranker, Scorer, fastembed_scorer
-from .retrieval import HybridSearch
+from .hybrid import HybridSearch
 
 CANDIDATES = 20
 RERANK_MAX_CHARS = 800

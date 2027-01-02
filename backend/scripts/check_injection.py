@@ -11,7 +11,7 @@ import sys
 
 import openai
 from backend.app.services.factory import load_chunks
-from backend.app.services.llm import (
+from backend.app.services.generation import (
     PROMPT_VERSION,
     SYSTEM_PROMPT,
     build_llm,

@@ -9,9 +9,9 @@ import time
 
 from backend.app.services.abbreviations import expand_query
 from backend.app.services.bm25 import BM25Index
-from backend.app.services.dense import DenseSearch
+from backend.app.services.semantic import DenseSearch
 from backend.app.services.reranker import DEFAULT_MODEL, Reranker, fastembed_scorer
-from backend.app.services.retrieval import HybridSearch
+from backend.app.services.hybrid import HybridSearch
 from backend.scripts.compare_search import CHUNKS_PATH, COLLECTION, open_index
 from ingestion.chunk import read_jsonl
 from ingestion.index_qdrant import fastembed_embedder

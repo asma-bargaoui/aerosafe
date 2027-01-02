@@ -10,7 +10,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
 from app.services import factory
-from app.services.dense import EMBEDDING_MODEL
+from app.services.semantic import EMBEDDING_MODEL
 
 ROOT = Path(__file__).parents[2]
 CHUNKS = [

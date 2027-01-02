@@ -10,7 +10,7 @@ import sys
 
 import openai
 from backend.app.services.factory import build_engine
-from backend.app.services.llm import PROMPT_VERSION
+from backend.app.services.generation import PROMPT_VERSION
 from backend.app.services.rag_engine import CITATION, RagEngine
 from backend.scripts.compare_search import CHUNKS_PATH, open_index
 from dotenv import load_dotenv

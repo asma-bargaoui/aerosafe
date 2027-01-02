@@ -6,11 +6,11 @@ from qdrant_client import QdrantClient
 from qdrant_client.http import models as qm
 
 from app.services.bm25 import BM25Index
-from app.services.dense import DenseSearch
+from app.services.semantic import DenseSearch
 from app.services.filters import matches, resolve_filters
 from app.services.rag_engine import REFUSAL, RagEngine
 from app.services.reranker import Reranker
-from app.services.retrieval import HybridSearch
+from app.services.hybrid import HybridSearch
 
 METADATAS = {
     "c1": {"flight_phase": "Cruise; Final Approach", "aircraft": "B737-800",

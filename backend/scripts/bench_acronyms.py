@@ -16,7 +16,7 @@ from backend.app.services.abbreviations import (
     replace_with_acronyms,
 )
 from backend.app.services.bm25 import BM25Index
-from backend.app.services.dense import DenseSearch, fastembed_embedder
+from backend.app.services.semantic import DenseSearch, fastembed_embedder
 from backend.app.services.factory import (
     CANDIDATES,
     COLLECTION,
@@ -25,7 +25,7 @@ from backend.app.services.factory import (
     load_chunks,
 )
 from backend.app.services.reranker import Reranker, fastembed_scorer
-from backend.app.services.retrieval import HybridSearch
+from backend.app.services.hybrid import HybridSearch
 from backend.scripts.compare_search import CHUNKS_PATH, open_index
 
 NMAC_REPORTS = ["1781462", "1781502", "1781549"]

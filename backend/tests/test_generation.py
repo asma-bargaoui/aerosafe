@@ -5,7 +5,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGenerationChunk
 
-from app.services.llm import (
+from app.services.generation import (
     ENV_VARS,
     PROMPT,
     PROMPT_VERSION,

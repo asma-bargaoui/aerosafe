@@ -14,7 +14,7 @@ from typing import Literal
 import openai
 from backend.app.services.abbreviations import expand_query
 from backend.app.services.factory import build_engine
-from backend.app.services.llm import build_llm, stream_answer
+from backend.app.services.generation import build_llm, stream_answer
 from backend.app.services.rag_engine import (
     RagEngine,
     find_invalid_citations,

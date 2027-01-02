@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from app.services.retrieval import HybridSearch
+from app.services.hybrid import HybridSearch
 
 
 class FakeSearch:

@@ -7,7 +7,7 @@
 import argparse
 from pathlib import Path
 
-from backend.app.services.dense import DenseSearch
+from backend.app.services.semantic import DenseSearch
 from ingestion.chunk import read_jsonl
 from ingestion.index_qdrant import ensure_collection, fastembed_embedder, index_chunks
 from qdrant_client import QdrantClient

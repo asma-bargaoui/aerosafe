@@ -8,8 +8,8 @@ import asyncio
 from pathlib import Path
 
 from backend.app.services.bm25 import BM25Index
-from backend.app.services.dense import DenseSearch
-from backend.app.services.retrieval import HybridSearch
+from backend.app.services.semantic import DenseSearch
+from backend.app.services.hybrid import HybridSearch
 from ingestion.chunk import read_jsonl
 from ingestion.index_qdrant import fastembed_embedder
 from qdrant_client import QdrantClient

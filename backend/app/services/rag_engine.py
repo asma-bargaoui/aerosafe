@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator
 
 from .abbreviations import replace_with_acronyms
 from .filters import resolve_filters
-from .llm import stream_answer
+from .generation import stream_answer
 
 REFUSAL = "The available reports do not contain enough evidence to answer this question."
 # Page de recherche ASRS, utilisee quand un chunk n'a pas sa propre adresse

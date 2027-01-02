@@ -19,7 +19,7 @@ import time
 import onnxruntime
 from backend.app.services.abbreviations import expand_query
 from backend.app.services.bm25 import BM25Index
-from backend.app.services.dense import (
+from backend.app.services.semantic import (
     EMBEDDING_MODEL,
     DenseSearch,
     Embedder,
@@ -32,7 +32,7 @@ from backend.app.services.factory import (
     load_chunks,
 )
 from backend.app.services.reranker import Reranker, fastembed_scorer
-from backend.app.services.retrieval import HybridSearch
+from backend.app.services.hybrid import HybridSearch
 from backend.scripts.compare_search import CHUNKS_PATH, open_index
 from qdrant_client import QdrantClient
 
